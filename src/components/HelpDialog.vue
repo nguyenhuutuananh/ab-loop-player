@@ -1,42 +1,44 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { X } from '@lucide/vue'
 import { state } from '../store'
+import { t } from '../i18n'
 
-const groups = [
-  { title: 'Phát', items: [
-    [['Space'], 'Phát / tạm dừng'],
-    [['←', '→'], 'Lùi / tiến 2 giây'],
-    [['Shift', '←/→'], 'Lùi / tiến 0.1 giây'],
-    [['Home'], 'Về điểm A (hoặc đầu bài)'],
-    [['[', ']'], 'Giảm / tăng tốc độ 5%'],
+const groups = computed(() => [
+  { title: t('help.g.play'), items: [
+    [['Space'], t('help.playPause')],
+    [['←', '→'], t('help.seek2')],
+    [['Shift', '←/→'], t('help.seek01')],
+    [['Home'], t('help.home')],
+    [['[', ']'], t('help.rate')],
   ] },
-  { title: 'A–B & đoạn lặp', items: [
-    [['A'], 'Đặt điểm A tại vị trí hiện tại'],
-    [['B'], 'Đặt điểm B tại vị trí hiện tại'],
-    [['L'], 'Bật / tắt lặp'],
-    [['N'], 'Lưu A–B thành đoạn mới'],
-    [['1', '…', '9'], 'Chọn nhanh đoạn thứ 1–9'],
-    [['↑', '↓'], 'Đoạn trước / sau'],
-    [['Del'], 'Xoá đoạn đang chọn'],
-    [['Esc'], 'Bỏ chọn A–B'],
+  { title: t('help.g.loops'), items: [
+    [['A'], t('help.setA')],
+    [['B'], t('help.setB')],
+    [['L'], t('help.toggleLoop')],
+    [['N'], t('help.save')],
+    [['1', '…', '9'], t('help.pick')],
+    [['↑', '↓'], t('help.adjacent')],
+    [['Del'], t('help.delete')],
+    [['Esc'], t('help.clear')],
   ] },
-  { title: 'Sóng âm', items: [
-    [['+', '−'], 'Phóng to / thu nhỏ'],
-    [['0'], 'Vừa khung'],
-    [['Z'], 'Zoom vào đoạn A–B'],
-    [['Ctrl/⌘', 'cuộn'], 'Zoom tại con trỏ'],
-    [['Kéo'], 'Tạo vùng A–B mới'],
+  { title: t('help.g.wave'), items: [
+    [['+', '−'], t('help.zoom')],
+    [['0'], t('help.fit')],
+    [['Z'], t('help.zoomSel')],
+    [['Ctrl/⌘', t('help.scroll')], t('help.zoomCursor')],
+    [[t('help.drag')], t('help.dragCreate')],
   ] },
-] as const
+] as const)
 </script>
 
 <template>
   <Transition enter-from-class="opacity-0" leave-to-class="opacity-0" enter-active-class="transition" leave-active-class="transition">
     <div v-if="state.showHelp" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" @click.self="state.showHelp = false">
-      <div class="card max-h-[90dvh] w-full max-w-3xl overflow-y-auto p-5" role="dialog" aria-label="Phím tắt">
+      <div class="card max-h-[90dvh] w-full max-w-3xl overflow-y-auto p-5" role="dialog" :aria-label="t('help.title')">
         <div class="flex items-center">
-          <h2 class="text-lg font-semibold text-fg">Phím tắt</h2>
-          <button class="icon-btn ml-auto" title="Đóng (Esc)" @click="state.showHelp = false"><X :size="18" /></button>
+          <h2 class="text-lg font-semibold text-fg">{{ t('help.title') }}</h2>
+          <button class="icon-btn ml-auto" :title="t('help.close')" @click="state.showHelp = false"><X :size="18" /></button>
         </div>
         <div class="mt-4 grid gap-6 md:grid-cols-3">
           <div v-for="g in groups" :key="g.title">
@@ -50,7 +52,7 @@ const groups = [
           </div>
         </div>
         <p class="mt-5 border-t border-line pt-4 text-xs text-muted">
-          Ô thời gian A/B: nhập trực tiếp (vd <code>1:23.45</code>), nút −/+ chỉnh 10ms · giữ Shift = 100ms · giữ Alt = 1ms.
+          {{ t('help.footer1') }} <code>1:23.45</code>{{ t('help.footer2') }}
         </p>
       </div>
     </div>

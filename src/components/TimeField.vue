@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { Minus, Plus, Crosshair } from '@lucide/vue'
 import { formatTime, parseTime } from '../lib/time'
+import { t } from '../i18n'
 
 const props = defineProps<{ label: string; value: number | null; color?: string; disabled?: boolean }>()
 const emit = defineEmits<{ set: [number]; nudge: [number]; capture: [] }>()
@@ -35,7 +36,7 @@ function step(e: MouseEvent, dir: 1 | -1) {
       :style="{ background: color ?? 'var(--accent)' }"
     >{{ label }}</span>
     <div class="flex items-center rounded-lg border border-line bg-panel-2" :class="disabled && 'opacity-50'">
-      <button class="icon-btn h-8! min-w-7! rounded-r-none" :disabled="disabled" title="Lùi 10ms (Shift: 100ms, Alt: 1ms)" @click="step($event, -1)">
+      <button class="icon-btn h-8! min-w-7! rounded-r-none" :disabled="disabled" :title="t('time.back')" @click="step($event, -1)">
         <Minus :size="14" />
       </button>
       <input
@@ -48,11 +49,11 @@ function step(e: MouseEvent, dir: 1 | -1) {
         @keydown.enter="($event.target as HTMLInputElement).blur()"
         @keydown.esc="editing = false; ($event.target as HTMLInputElement).blur()"
       />
-      <button class="icon-btn h-8! min-w-7! rounded-l-none" :disabled="disabled" title="Tiến 10ms (Shift: 100ms, Alt: 1ms)" @click="step($event, 1)">
+      <button class="icon-btn h-8! min-w-7! rounded-l-none" :disabled="disabled" :title="t('time.forward')" @click="step($event, 1)">
         <Plus :size="14" />
       </button>
     </div>
-    <button class="icon-btn" :title="`Đặt ${label} tại vị trí hiện tại (phím ${label})`" @click="emit('capture')">
+    <button class="icon-btn" :title="t('time.capture', { label })" @click="emit('capture')">
       <Crosshair :size="16" />
     </button>
   </div>

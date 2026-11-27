@@ -1,24 +1,26 @@
 <script setup lang="ts">
 import { Upload, Repeat, Gauge, Bookmark, ShieldCheck } from '@lucide/vue'
+import { computed } from 'vue'
 import { state, setPref } from '../store'
+import { t } from '../i18n'
 import RecentList from './RecentList.vue'
 
 const emit = defineEmits<{ pick: [] }>()
 
-const features = [
-  { icon: Bookmark, title: 'Nhiều đoạn A–B', text: 'Đánh dấu, đặt tên, chuyển nhanh bằng phím số' },
-  { icon: Gauge, title: '0.1× – 2×', text: 'Giữ nguyên cao độ, âm thanh rõ cả khi rất chậm' },
-  { icon: Repeat, title: 'Lặp chính xác', text: 'Lặp vô hạn, có khoảng nghỉ, tự tăng tốc dần' },
-  { icon: ShieldCheck, title: 'Riêng tư', text: 'File xử lý trên máy bạn, không tải lên đâu cả' },
-]
+const features = computed(() => [
+  { icon: Bookmark, title: t('welcome.f1.title'), text: t('welcome.f1.text') },
+  { icon: Gauge, title: t('welcome.f2.title'), text: t('welcome.f2.text') },
+  { icon: Repeat, title: t('welcome.f3.title'), text: t('welcome.f3.text') },
+  { icon: ShieldCheck, title: t('welcome.f4.title'), text: t('welcome.f4.text') },
+])
 </script>
 
 <template>
   <div class="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:py-14 lg:grid-cols-[1.4fr_1fr]">
     <div>
-      <h1 class="text-3xl font-bold tracking-tight text-fg sm:text-4xl">Luyện từng đoạn,<br />đến khi thuộc.</h1>
+      <h1 class="text-3xl font-bold tracking-tight text-fg sm:text-4xl">{{ t('welcome.title1') }}<br />{{ t('welcome.title2') }}</h1>
       <p class="mt-3 max-w-lg text-muted">
-        Mở một file âm thanh, đánh dấu những đoạn khó, rồi lặp lại ở tốc độ chậm — dành cho luyện nhạc cụ, luyện nghe ngoại ngữ, chép lời, học hát.
+        {{ t('welcome.lead') }}
       </p>
 
       <button
@@ -28,8 +30,8 @@ const features = [
         <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-fg shadow-lg">
           <Upload :size="26" />
         </span>
-        <span class="text-lg font-semibold text-fg">Chọn hoặc kéo thả file âm thanh</span>
-        <span class="text-sm text-muted">MP3, WAV, M4A, AAC, OGG, FLAC, cả file video MP4/WebM</span>
+        <span class="text-lg font-semibold text-fg">{{ t('welcome.pick') }}</span>
+        <span class="text-sm text-muted">{{ t('welcome.formats') }}</span>
       </button>
       <p v-if="state.status === 'error'" class="mt-3 text-sm text-danger">{{ state.error }}</p>
 
@@ -45,12 +47,12 @@ const features = [
     </div>
 
     <div class="card flex flex-col p-4">
-      <h2 class="card-title">Gần đây</h2>
+      <h2 class="card-title">{{ t('welcome.recent') }}</h2>
       <RecentList v-if="state.recent.length" class="mt-3" />
-      <p v-else class="mt-3 text-sm text-muted">Các file bạn mở sẽ xuất hiện ở đây cùng với các đoạn lặp đã đánh dấu.</p>
+      <p v-else class="mt-3 text-sm text-muted">{{ t('welcome.recentEmpty') }}</p>
       <label class="mt-auto flex cursor-pointer items-start gap-2 border-t border-line pt-4 text-xs text-muted">
         <input type="checkbox" class="mt-0.5 accent-[var(--accent)]" :checked="state.saveAudio" @change="setPref('saveAudio', ($event.target as HTMLInputElement).checked)" />
-        Lưu cả file âm thanh trong trình duyệt để mở lại bằng một cú nhấp (chỉ trên máy này).
+        {{ t('welcome.saveAudio') }}
       </label>
     </div>
   </div>

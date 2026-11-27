@@ -6,6 +6,7 @@ import {
 } from '../store'
 import { formatTime } from '../lib/time'
 import type { Loop } from '../types'
+import { t } from '../i18n'
 
 const RULER = 22
 const H = 200
@@ -399,7 +400,7 @@ const regions = computed<RegionView[]>(() => {
   if (state.selection && !state.activeId) {
     list.push({
       id: 'draft',
-      name: 'A–B chưa lưu',
+      name: t('wave.draft'),
       color: '#94a3b8',
       left: state.selection.start * pps.value,
       width: Math.max(2, (state.selection.end - state.selection.start) * pps.value),
@@ -414,27 +415,27 @@ const regions = computed<RegionView[]>(() => {
 const hoverTime = computed(() =>
   hoverX.value == null ? null : clamp((hoverX.value + scrollLeft.value) / pps.value, 0, state.duration),
 )
-const zoomLabel = computed(() => (zoomFactor.value < 1.01 ? 'Vừa khung' : `${zoomFactor.value.toFixed(zoomFactor.value < 10 ? 1 : 0)}×`))
+const zoomLabel = computed(() => (zoomFactor.value < 1.01 ? t('wave.fitLabel') : `${zoomFactor.value.toFixed(zoomFactor.value < 10 ? 1 : 0)}×`))
 </script>
 
 <template>
   <section class="rounded-2xl border border-line bg-panel shadow-sm">
     <!-- Thanh công cụ -->
     <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 text-sm">
-      <span class="font-medium text-fg">Sóng âm</span>
-      <span class="hidden text-xs text-muted sm:inline">Kéo để tạo A–B · Kéo mép để chỉnh · Ctrl/⌘ + cuộn để zoom</span>
+      <span class="font-medium text-fg">{{ t('wave.title') }}</span>
+      <span class="hidden text-xs text-muted sm:inline">{{ t('wave.hint') }}</span>
       <div class="ml-auto flex items-center gap-1">
-        <button class="icon-btn" title="Thu nhỏ (−)" @click="zoomBy(1 / 1.5)"><ZoomOut :size="16" /></button>
+        <button class="icon-btn" :title="t('wave.zoomOut')" @click="zoomBy(1 / 1.5)"><ZoomOut :size="16" /></button>
         <span class="w-16 text-center text-xs tabular text-muted">{{ zoomLabel }}</span>
-        <button class="icon-btn" title="Phóng to (+)" @click="zoomBy(1.5)"><ZoomIn :size="16" /></button>
-        <button class="icon-btn" title="Vừa khung (0)" @click="zoomFit"><Maximize2 :size="16" /></button>
-        <button class="icon-btn" :disabled="!state.selection" title="Zoom vào đoạn A–B (Z)" @click="zoomToSelection">
+        <button class="icon-btn" :title="t('wave.zoomIn')" @click="zoomBy(1.5)"><ZoomIn :size="16" /></button>
+        <button class="icon-btn" :title="t('wave.fit')" @click="zoomFit"><Maximize2 :size="16" /></button>
+        <button class="icon-btn" :disabled="!state.selection" :title="t('wave.zoomSel')" @click="zoomToSelection">
           <span class="text-[11px] font-semibold">A–B</span>
         </button>
         <button
           class="icon-btn"
           :class="state.follow && 'bg-accent-soft! text-accent!'"
-          title="Tự cuộn theo vị trí phát"
+          :title="t('wave.follow')"
           @click="state.follow = !state.follow"
         >
           <LocateFixed :size="16" />

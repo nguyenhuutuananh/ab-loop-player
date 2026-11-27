@@ -4,6 +4,7 @@ import { computePeaks, type Peaks } from './lib/peaks'
 import { fingerprint } from './lib/fingerprint'
 import { allTracks, deleteTrack, getAudio, getTrack, putAudio, putTrack } from './lib/db'
 import type { Loop, LoopsExport, TrackRecord, TrackSettings } from './types'
+import { t } from './i18n'
 
 export const LOOP_COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#84cc16']
 export const MIN_RATE = 0.1
@@ -133,17 +134,17 @@ export async function openFile(file: Blob, name: string, opts: { fromLibrary?: b
         await putAudio(fp, file)
         hasAudio = true
       } catch {
-        toast('Không đủ dung lượng để lưu file vào thư viện', 'error')
+        toast(t('toast.noSpace'), 'error')
       }
     }
     lastHasAudio = hasAudio
     state.status = 'ready'
     await saveNow()
-    if (rec?.loops.length) toast(`Đã khôi phục ${rec.loops.length} đoạn lặp`, 'success')
+    if (rec?.loops.length) toast(t('toast.restored', { n: rec.loops.length }), 'success')
   } catch (e) {
     console.error(e)
     state.status = state.file ? 'ready' : 'error'
-    state.error = 'Không đọc được file âm thanh này. Hãy thử định dạng khác (mp3, wav, m4a, ogg, flac).'
+    state.error = t('toast.decodeError')
     toast(state.error, 'error')
   }
 }
@@ -152,7 +153,7 @@ export async function openFromLibrary(fp: string) {
   const blob = await getAudio(fp)
   const rec = await getTrack(fp)
   if (!blob || !rec) {
-    toast('File gốc không còn trong thư viện. Hãy mở lại file từ máy — các đoạn lặp sẽ tự khôi phục.', 'error')
+    toast(t('toast.missingAudio'), 'error')
     return
   }
   await openFile(blob, rec.name, { fromLibrary: true })
@@ -288,15 +289,15 @@ function nextColor() {
 
 function nextName() {
   let n = state.loops.length + 1
-  while (state.loops.some((l) => l.name === `Đoạn ${n}`)) n++
-  return `Đoạn ${n}`
+  while (state.loops.some((l) => l.name === t('loop.defaultName', { n }))) n++
+  return t('loop.defaultName', { n })
 }
 
 /** Lưu A-B hiện tại thành đoạn mới. */
 export function saveSelectionAsLoop(): Loop | null {
   const s = state.selection
   if (!s || s.end - s.start < 0.05) {
-    toast('Hãy đặt điểm A và B trước (phím A / B hoặc kéo trên sóng âm)')
+    toast(t('toast.needAB'))
     return null
   }
   const dup = state.loops.find((l) => Math.abs(l.start - s.start) < 0.001 && Math.abs(l.end - s.end) < 0.001)
@@ -351,13 +352,13 @@ export function deleteLoop(id: string) {
   if (i < 0) return
   const [removed] = state.loops.splice(i, 1)
   if (state.activeId === id) state.activeId = null
-  toast(`Đã xoá “${removed.name}”`)
+  toast(t('toast.deleted', { name: removed.name }))
 }
 
 export function duplicateLoop(id: string) {
   const loop = state.loops.find((l) => l.id === id)
   if (!loop) return
-  const copy: Loop = { ...loop, id: crypto.randomUUID(), name: `${loop.name} (bản sao)`, createdAt: Date.now() }
+  const copy: Loop = { ...loop, id: crypto.randomUUID(), name: t('loop.copy', { name: loop.name }), createdAt: Date.now() }
   state.loops.push(copy)
 }
 
@@ -382,7 +383,7 @@ export function exportLoops() {
   a.download = `${state.file.name.replace(/\.[^.]+$/, '')}.loops.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  toast(`Đã xuất ${data.loops.length} đoạn ra ${a.download}`, 'success')
+  toast(t('toast.exported', { n: data.loops.length, file: a.download }), 'success')
 }
 
 export async function importLoops(file: File) {
@@ -412,11 +413,11 @@ export async function importLoops(file: File) {
     }
     const fp = json?.track?.fingerprint
     if (fp && fp !== state.file.fingerprint) {
-      toast(`File JSON được tạo cho “${json.track.name}”, không phải file đang mở`, 'error')
+      toast(t('toast.wrongTrack', { name: json.track.name }), 'error')
     }
-    toast(added ? `Đã nhập ${added} đoạn lặp` : 'Không có đoạn mới nào để nhập', added ? 'success' : 'info')
+    toast(added ? t('toast.imported', { n: added }) : t('toast.nothingNew'), added ? 'success' : 'info')
   } catch {
-    toast('File JSON không hợp lệ', 'error')
+    toast(t('toast.badJson'), 'error')
   }
 }
 

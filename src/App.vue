@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
-import { Upload, Library, Keyboard, Sun, Moon, SunMoon, Repeat } from '@lucide/vue'
+import { Upload, Library, Keyboard, Sun, Moon, SunMoon, Repeat, Languages } from '@lucide/vue'
 import { state, openFile, setPref } from './store'
 import { useShortcuts } from './composables/useShortcuts'
+import { t, locale, setLocale, LOCALES, LOCALE_NAMES } from './i18n'
 import WaveformPanel from './components/WaveformPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import SpeedPanel from './components/SpeedPanel.vue'
@@ -71,10 +72,14 @@ watchEffect(() => {
   document.documentElement.classList.toggle('dark', dark)
 })
 const themeIcon = computed(() => ({ light: Sun, dark: Moon, system: SunMoon })[state.theme])
-const themeLabel = computed(() => ({ light: 'Sáng', dark: 'Tối', system: 'Theo hệ thống' })[state.theme])
+const themeLabel = computed(() => t(`theme.${state.theme}`))
 function cycleTheme() {
   const order = ['system', 'light', 'dark'] as const
   setPref('theme', order[(order.indexOf(state.theme) + 1) % 3])
+}
+
+function cycleLocale() {
+  setLocale(LOCALES[(LOCALES.indexOf(locale.value) + 1) % LOCALES.length])
 }
 
 const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).toFixed(1)} MB` : ''))
@@ -99,21 +104,24 @@ const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).to
         </div>
 
         <div class="ml-auto flex items-center gap-1">
-          <button class="btn btn-primary" @click="pick"><Upload :size="16" /> <span class="hidden sm:inline">Mở file</span></button>
+          <button class="btn btn-primary" @click="pick"><Upload :size="16" /> <span class="hidden sm:inline">{{ t('header.open') }}</span></button>
           <div class="relative">
-            <button class="icon-btn h-9! w-9!" title="Thư viện" :disabled="!state.recent.length" @click="showLibrary = !showLibrary">
+            <button class="icon-btn h-9! w-9!" :title="t('header.library')" :disabled="!state.recent.length" @click="showLibrary = !showLibrary">
               <Library :size="18" />
             </button>
             <template v-if="showLibrary">
               <div class="fixed inset-0 z-40" @click="showLibrary = false" />
               <div class="card absolute right-0 z-50 mt-2 max-h-[70dvh] w-[min(92vw,380px)] overflow-y-auto p-2">
-                <div class="card-title px-3 py-2">Thư viện</div>
+                <div class="card-title px-3 py-2">{{ t('header.library') }}</div>
                 <RecentList compact @opened="showLibrary = false" />
               </div>
             </template>
           </div>
-          <button class="icon-btn h-9! w-9!" title="Phím tắt (?)" @click="state.showHelp = true"><Keyboard :size="18" /></button>
-          <button class="icon-btn h-9! w-9!" :title="`Giao diện: ${themeLabel}`" @click="cycleTheme"><component :is="themeIcon" :size="18" /></button>
+          <button class="icon-btn h-9! w-9!" :title="t('header.shortcuts')" @click="state.showHelp = true"><Keyboard :size="18" /></button>
+          <button class="icon-btn h-9! w-9!" :title="t('header.theme', { name: themeLabel })" @click="cycleTheme"><component :is="themeIcon" :size="18" /></button>
+          <button class="btn h-9! gap-1! px-2! text-xs font-semibold uppercase" :title="t('header.language', { name: LOCALE_NAMES[locale] })" @click="cycleLocale">
+            <Languages :size="16" /> {{ locale }}
+          </button>
         </div>
       </div>
     </header>
@@ -147,14 +155,14 @@ const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).to
     <div v-if="state.status === 'loading'" class="fixed inset-0 z-40 flex items-center justify-center bg-bg/70 backdrop-blur-sm">
       <div class="card flex items-center gap-3 px-5 py-4 text-sm text-fg">
         <span class="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-        Đang giải mã âm thanh…
+        {{ t('app.decoding') }}
       </div>
     </div>
 
     <!-- Kéo thả -->
     <div v-if="dragging" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-accent/15 p-6 backdrop-blur-sm">
       <div class="flex h-full w-full items-center justify-center rounded-3xl border-4 border-dashed border-accent text-xl font-semibold text-accent">
-        Thả file âm thanh vào đây
+        {{ t('app.drop') }}
       </div>
     </div>
 
