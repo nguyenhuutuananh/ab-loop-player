@@ -1,0 +1,455 @@
+import { reactive, shallowRef, watch, computed } from 'vue'
+import { AudioEngine } from './audio/engine'
+import { computePeaks, type Peaks } from './lib/peaks'
+import { fingerprint } from './lib/fingerprint'
+import { allTracks, deleteTrack, getAudio, getTrack, putAudio, putTrack } from './lib/db'
+import type { Loop, LoopsExport, TrackRecord, TrackSettings } from './types'
+
+export const LOOP_COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#84cc16']
+export const MIN_RATE = 0.1
+export const MAX_RATE = 2
+export const MIN_ZOOM = 5
+export const MAX_ZOOM = 2000
+
+const engine = new AudioEngine()
+if (import.meta.env.DEV) (window as unknown as { __engine: AudioEngine }).__engine = engine
+
+const defaultSettings = (): TrackSettings => ({
+  rate: 1,
+  semitones: 0,
+  volume: 0.9,
+  gapMs: 0,
+  trainer: { enabled: false, step: 0.05, every: 3, max: 1 },
+})
+
+export interface Toast {
+  id: number
+  text: string
+  kind: 'info' | 'error' | 'success'
+}
+
+export const peaks = shallowRef<Peaks | null>(null)
+
+export const state = reactive({
+  status: 'empty' as 'empty' | 'loading' | 'ready' | 'error',
+  error: '',
+  file: null as null | { name: string; size: number; type: string; fingerprint: string },
+  duration: 0,
+  time: 0,
+  playing: false,
+
+  settings: defaultSettings(),
+
+  loops: [] as Loop[],
+  activeId: null as string | null,
+  /** Đoạn A-B đang dùng. Nếu activeId != null thì nó gắn với đoạn đã lưu đó. */
+  selection: null as null | { start: number; end: number },
+  loopOn: true,
+  loopCount: 0,
+
+  /** pixel mỗi giây (0 = vừa khung) */
+  zoom: 0,
+  follow: true,
+
+  recent: [] as TrackRecord[],
+  saveAudio: loadPref('saveAudio', true),
+  theme: loadPref<'light' | 'dark' | 'system'>('theme', 'system'),
+  showHelp: false,
+  toasts: [] as Toast[],
+})
+
+export const activeLoop = computed(() => state.loops.find((l) => l.id === state.activeId) ?? null)
+export const sortedLoops = computed(() => [...state.loops].sort((a, b) => a.start - b.start || a.end - b.end))
+
+// ---------------- Toasts ----------------
+let toastId = 0
+export function toast(text: string, kind: Toast['kind'] = 'info') {
+  const id = ++toastId
+  state.toasts.push({ id, text, kind })
+  setTimeout(() => {
+    const i = state.toasts.findIndex((t) => t.id === id)
+    if (i >= 0) state.toasts.splice(i, 1)
+  }, kind === 'error' ? 6000 : 3000)
+}
+
+// ---------------- Vòng lặp khung hình ----------------
+function frame() {
+  engine.tick()
+  state.time = engine.time
+  state.playing = engine.playing
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+
+engine.onLoopWrap = () => {
+  state.loopCount++
+  const t = state.settings.trainer
+  if (t.enabled && t.every > 0 && state.loopCount % t.every === 0 && state.settings.rate < t.max) {
+    setRate(Math.min(t.max, state.settings.rate + t.step))
+  }
+}
+engine.onEnded = () => saveSoon()
+
+// ---------------- Đồng bộ store -> engine ----------------
+watch(
+  () => [state.selection?.start, state.selection?.end, state.loopOn, state.settings.gapMs] as const,
+  () => engine.setLoop(state.loopOn && state.selection ? state.selection : null, state.settings.gapMs),
+  { flush: 'sync' },
+)
+watch(() => state.settings.rate, (r) => engine.setRate(r), { flush: 'sync' })
+watch(() => state.settings.semitones, (s) => engine.setSemitones(s), { flush: 'sync' })
+watch(() => state.settings.volume, (v) => engine.setVolume(v), { flush: 'sync' })
+
+// ---------------- Mở file ----------------
+export async function openFile(file: Blob, name: string, opts: { fromLibrary?: boolean } = {}) {
+  if (state.file) await saveNow()
+  engine.pause()
+  state.status = 'loading'
+  state.error = ''
+  try {
+    const fp = await fingerprint(file)
+    const buffer = await engine.load(await file.arrayBuffer())
+    peaks.value = computePeaks(buffer)
+    const rec = await getTrack(fp)
+
+    state.file = { name, size: file.size, type: file.type, fingerprint: fp }
+    state.duration = buffer.duration
+    state.settings = { ...defaultSettings(), ...(rec?.settings ?? {}) }
+    state.settings.trainer = { ...defaultSettings().trainer, ...(rec?.settings?.trainer ?? {}) }
+    state.loops = rec?.loops ?? []
+    state.activeId = null
+    state.selection = null
+    state.loopCount = 0
+    state.zoom = 0
+    engine.setRate(state.settings.rate)
+    engine.setSemitones(state.settings.semitones)
+    engine.setVolume(state.settings.volume)
+    engine.seek(rec?.lastPosition ?? 0)
+    state.time = engine.time
+
+    let hasAudio = rec?.hasAudio ?? false
+    if (!opts.fromLibrary && state.saveAudio) {
+      try {
+        await putAudio(fp, file)
+        hasAudio = true
+      } catch {
+        toast('Không đủ dung lượng để lưu file vào thư viện', 'error')
+      }
+    }
+    lastHasAudio = hasAudio
+    state.status = 'ready'
+    await saveNow()
+    if (rec?.loops.length) toast(`Đã khôi phục ${rec.loops.length} đoạn lặp`, 'success')
+  } catch (e) {
+    console.error(e)
+    state.status = state.file ? 'ready' : 'error'
+    state.error = 'Không đọc được file âm thanh này. Hãy thử định dạng khác (mp3, wav, m4a, ogg, flac).'
+    toast(state.error, 'error')
+  }
+}
+
+export async function openFromLibrary(fp: string) {
+  const blob = await getAudio(fp)
+  const rec = await getTrack(fp)
+  if (!blob || !rec) {
+    toast('File gốc không còn trong thư viện. Hãy mở lại file từ máy — các đoạn lặp sẽ tự khôi phục.', 'error')
+    return
+  }
+  await openFile(blob, rec.name, { fromLibrary: true })
+}
+
+export async function removeFromLibrary(fp: string) {
+  await deleteTrack(fp)
+  await refreshRecent()
+}
+
+export async function refreshRecent() {
+  try {
+    state.recent = await allTracks()
+  } catch {
+    state.recent = []
+  }
+}
+
+// ---------------- Lưu tự động ----------------
+let lastHasAudio = false
+let saveTimer: number | undefined
+
+function buildRecord(): TrackRecord | null {
+  if (!state.file) return null
+  return {
+    fingerprint: state.file.fingerprint,
+    name: state.file.name,
+    size: state.file.size,
+    type: state.file.type,
+    duration: state.duration,
+    loops: state.loops,
+    settings: state.settings,
+    lastPosition: engine.time,
+    updatedAt: Date.now(),
+    hasAudio: lastHasAudio,
+  }
+}
+
+async function saveNow() {
+  clearTimeout(saveTimer)
+  const rec = buildRecord()
+  if (!rec) return
+  try {
+    await putTrack(rec)
+    await refreshRecent()
+  } catch (e) {
+    console.warn('save failed', e)
+  }
+}
+
+function saveSoon() {
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(saveNow, 500)
+}
+
+watch(() => [state.loops, state.settings], saveSoon, { deep: true })
+watch(() => state.playing, (p) => !p && saveSoon())
+window.addEventListener('pagehide', () => void saveNow())
+
+// ---------------- Điều khiển phát ----------------
+export function togglePlay() {
+  if (state.status !== 'ready') return
+  if (engine.playing) engine.pause()
+  else void engine.play()
+  state.playing = engine.playing
+}
+
+export function seek(t: number) {
+  engine.seek(t)
+  state.time = engine.time
+}
+
+export function seekBy(dt: number) {
+  seek(engine.time + dt)
+}
+
+export function setRate(r: number) {
+  state.settings.rate = Math.round(clamp(r, MIN_RATE, MAX_RATE) * 100) / 100
+}
+
+/** Về điểm A (hoặc đầu bài). */
+export function seekToStart() {
+  seek(state.selection?.start ?? 0)
+}
+
+// ---------------- A-B / đoạn lặp ----------------
+export function setSelection(s: { start: number; end: number } | null, keepActive = true) {
+  if (s) {
+    let { start, end } = s
+    if (start > end) [start, end] = [end, start]
+    start = clamp(start, 0, state.duration)
+    end = clamp(end, 0, state.duration)
+    s = { start: round3(start), end: round3(end) }
+  }
+  state.selection = s
+  if (!keepActive) state.activeId = null
+  const loop = activeLoop.value
+  if (loop && s) {
+    loop.start = s.start
+    loop.end = s.end
+  }
+}
+
+export function setA(t = engine.time) {
+  const end = state.selection && state.selection.end > t ? state.selection.end : state.duration
+  setSelection({ start: t, end })
+}
+
+export function setB(t = engine.time) {
+  const start = state.selection && state.selection.start < t ? state.selection.start : 0
+  setSelection({ start, end: t })
+}
+
+export function nudge(which: 'start' | 'end', dt: number) {
+  if (!state.selection) return
+  const s = { ...state.selection }
+  s[which] = clamp(s[which] + dt, 0, state.duration)
+  if (s.end - s.start < 0.01) return
+  setSelection(s)
+}
+
+export function clearSelection() {
+  state.activeId = null
+  state.selection = null
+  state.loopCount = 0
+}
+
+function nextColor() {
+  const used = new Map<string, number>()
+  for (const l of state.loops) used.set(l.color, (used.get(l.color) ?? 0) + 1)
+  return [...LOOP_COLORS].sort((a, b) => (used.get(a) ?? 0) - (used.get(b) ?? 0))[0]
+}
+
+function nextName() {
+  let n = state.loops.length + 1
+  while (state.loops.some((l) => l.name === `Đoạn ${n}`)) n++
+  return `Đoạn ${n}`
+}
+
+/** Lưu A-B hiện tại thành đoạn mới. */
+export function saveSelectionAsLoop(): Loop | null {
+  const s = state.selection
+  if (!s || s.end - s.start < 0.05) {
+    toast('Hãy đặt điểm A và B trước (phím A / B hoặc kéo trên sóng âm)')
+    return null
+  }
+  const dup = state.loops.find((l) => Math.abs(l.start - s.start) < 0.001 && Math.abs(l.end - s.end) < 0.001)
+  if (dup) {
+    state.activeId = dup.id
+    return dup
+  }
+  const loop: Loop = {
+    id: crypto.randomUUID(),
+    name: nextName(),
+    start: s.start,
+    end: s.end,
+    color: nextColor(),
+    createdAt: Date.now(),
+  }
+  state.loops.push(loop)
+  state.activeId = loop.id
+  return loop
+}
+
+export function selectLoop(id: string, opts: { play?: boolean } = {}) {
+  const loop = state.loops.find((l) => l.id === id)
+  if (!loop) return
+  const changed = state.activeId !== id
+  state.activeId = id
+  state.selection = { start: loop.start, end: loop.end }
+  if (changed) state.loopCount = 0
+  seek(loop.start)
+  if (opts.play && !engine.playing) togglePlay()
+}
+
+export function selectAdjacent(dir: 1 | -1) {
+  const list = sortedLoops.value
+  if (!list.length) return
+  const i = list.findIndex((l) => l.id === state.activeId)
+  const next = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length
+  selectLoop(list[next].id)
+}
+
+export function updateLoop(id: string, patch: Partial<Loop>) {
+  const loop = state.loops.find((l) => l.id === id)
+  if (!loop) return
+  Object.assign(loop, patch)
+  if (loop.start > loop.end) [loop.start, loop.end] = [loop.end, loop.start]
+  if (id === state.activeId && ('start' in patch || 'end' in patch)) {
+    state.selection = { start: loop.start, end: loop.end }
+  }
+}
+
+export function deleteLoop(id: string) {
+  const i = state.loops.findIndex((l) => l.id === id)
+  if (i < 0) return
+  const [removed] = state.loops.splice(i, 1)
+  if (state.activeId === id) state.activeId = null
+  toast(`Đã xoá “${removed.name}”`)
+}
+
+export function duplicateLoop(id: string) {
+  const loop = state.loops.find((l) => l.id === id)
+  if (!loop) return
+  const copy: Loop = { ...loop, id: crypto.randomUUID(), name: `${loop.name} (bản sao)`, createdAt: Date.now() }
+  state.loops.push(copy)
+}
+
+// ---------------- Xuất / nhập JSON ----------------
+export function exportLoops() {
+  if (!state.file) return
+  const data: LoopsExport = {
+    format: 'ab-loop-player',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    track: {
+      name: state.file.name,
+      size: state.file.size,
+      duration: round3(state.duration),
+      fingerprint: state.file.fingerprint,
+    },
+    loops: sortedLoops.value.map(({ name, start, end, color, note }) => ({ name, start, end, color, note })),
+  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `${state.file.name.replace(/\.[^.]+$/, '')}.loops.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  toast(`Đã xuất ${data.loops.length} đoạn ra ${a.download}`, 'success')
+}
+
+export async function importLoops(file: File) {
+  if (!state.file) return
+  try {
+    const json = JSON.parse(await file.text())
+    const list: unknown[] = Array.isArray(json) ? json : json?.loops
+    if (!Array.isArray(list)) throw new Error('bad format')
+    let added = 0
+    for (const raw of list) {
+      const r = raw as Partial<Loop>
+      const start = Number(r.start)
+      const end = Number(r.end)
+      if (!isFinite(start) || !isFinite(end) || end <= start) continue
+      if (start >= state.duration) continue
+      if (state.loops.some((l) => Math.abs(l.start - start) < 0.001 && Math.abs(l.end - end) < 0.001)) continue
+      state.loops.push({
+        id: crypto.randomUUID(),
+        name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : nextName(),
+        start: round3(start),
+        end: round3(Math.min(end, state.duration)),
+        color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : nextColor(),
+        note: typeof r.note === 'string' ? r.note : undefined,
+        createdAt: Date.now(),
+      })
+      added++
+    }
+    const fp = json?.track?.fingerprint
+    if (fp && fp !== state.file.fingerprint) {
+      toast(`File JSON được tạo cho “${json.track.name}”, không phải file đang mở`, 'error')
+    }
+    toast(added ? `Đã nhập ${added} đoạn lặp` : 'Không có đoạn mới nào để nhập', added ? 'success' : 'info')
+  } catch {
+    toast('File JSON không hợp lệ', 'error')
+  }
+}
+
+// ---------------- Zoom ----------------
+export function setZoom(pps: number) {
+  state.zoom = clamp(pps, MIN_ZOOM, MAX_ZOOM)
+}
+
+// ---------------- Tuỳ chọn ----------------
+export function setPref<K extends 'saveAudio' | 'theme'>(key: K, value: (typeof state)[K]) {
+  ;(state as Record<string, unknown>)[key] = value
+  try {
+    localStorage.setItem(`abloop.${key}`, JSON.stringify(value))
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+function loadPref<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(`abloop.${key}`)
+    return v == null ? fallback : (JSON.parse(v) as T)
+  } catch {
+    return fallback
+  }
+}
+
+export function clamp(v: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, v))
+}
+
+function round3(v: number) {
+  return Math.round(v * 1000) / 1000
+}
+
+void refreshRecent()

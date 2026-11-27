@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import { Upload, Library, Keyboard, Sun, Moon, SunMoon, Repeat } from '@lucide/vue'
+import { state, openFile, setPref } from './store'
+import { useShortcuts } from './composables/useShortcuts'
+import WaveformPanel from './components/WaveformPanel.vue'
+import TransportBar from './components/TransportBar.vue'
+import SpeedPanel from './components/SpeedPanel.vue'
+import PracticePanel from './components/PracticePanel.vue'
+import LoopList from './components/LoopList.vue'
+import WelcomeScreen from './components/WelcomeScreen.vue'
+import RecentList from './components/RecentList.vue'
+import HelpDialog from './components/HelpDialog.vue'
+import ToastStack from './components/ToastStack.vue'
+
+const fileInput = ref<HTMLInputElement>()
+const wave = ref<InstanceType<typeof WaveformPanel>>()
+const showLibrary = ref(false)
+const dragging = ref(false)
+
+useShortcuts({
+  zoomBy: (f) => wave.value?.zoomBy(f),
+  zoomFit: () => wave.value?.zoomFit(),
+  zoomToSelection: () => wave.value?.zoomToSelection(),
+})
+
+function pick() {
+  fileInput.value?.click()
+}
+async function onPicked(e: Event) {
+  const f = (e.target as HTMLInputElement).files?.[0]
+  ;(e.target as HTMLInputElement).value = ''
+  if (f) await openFile(f, f.name)
+}
+
+// Kéo thả file vào bất kỳ đâu
+let dragDepth = 0
+function hasFiles(e: DragEvent) {
+  return e.dataTransfer?.types.includes('Files')
+}
+function onDragEnter(e: DragEvent) {
+  if (!hasFiles(e)) return
+  dragDepth++
+  dragging.value = true
+}
+function onDragLeave() {
+  if (--dragDepth <= 0) {
+    dragDepth = 0
+    dragging.value = false
+  }
+}
+function onDragOver(e: DragEvent) {
+  if (hasFiles(e)) e.preventDefault()
+}
+async function onDrop(e: DragEvent) {
+  e.preventDefault()
+  dragDepth = 0
+  dragging.value = false
+  const f = e.dataTransfer?.files?.[0]
+  if (f) await openFile(f, f.name)
+}
+
+// Giao diện sáng/tối
+const media = window.matchMedia('(prefers-color-scheme: dark)')
+const systemDark = ref(media.matches)
+const onMedia = (e: MediaQueryListEvent) => (systemDark.value = e.matches)
+onMounted(() => media.addEventListener('change', onMedia))
+onBeforeUnmount(() => media.removeEventListener('change', onMedia))
+watchEffect(() => {
+  const dark = state.theme === 'dark' || (state.theme === 'system' && systemDark.value)
+  document.documentElement.classList.toggle('dark', dark)
+})
+const themeIcon = computed(() => ({ light: Sun, dark: Moon, system: SunMoon })[state.theme])
+const themeLabel = computed(() => ({ light: 'Sáng', dark: 'Tối', system: 'Theo hệ thống' })[state.theme])
+function cycleTheme() {
+  const order = ['system', 'light', 'dark'] as const
+  setPref('theme', order[(order.indexOf(state.theme) + 1) % 3])
+}
+
+const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).toFixed(1)} MB` : ''))
+</script>
+
+<template>
+  <div
+    class="flex min-h-dvh flex-col"
+    @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop"
+  >
+    <!-- Header -->
+    <header class="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
+      <div class="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
+        <div class="flex items-center gap-2 font-semibold text-fg">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-fg"><Repeat :size="17" /></span>
+          <span class="hidden sm:inline">AB Loop Player</span>
+        </div>
+
+        <div v-if="state.file" class="ml-2 hidden min-w-0 items-center gap-2 border-l border-line pl-4 md:flex">
+          <span class="truncate text-sm font-medium text-fg" :title="state.file.name">{{ state.file.name }}</span>
+          <span class="shrink-0 text-xs text-muted">{{ sizeLabel }}</span>
+        </div>
+
+        <div class="ml-auto flex items-center gap-1">
+          <button class="btn btn-primary" @click="pick"><Upload :size="16" /> <span class="hidden sm:inline">Mở file</span></button>
+          <div class="relative">
+            <button class="icon-btn h-9! w-9!" title="Thư viện" :disabled="!state.recent.length" @click="showLibrary = !showLibrary">
+              <Library :size="18" />
+            </button>
+            <template v-if="showLibrary">
+              <div class="fixed inset-0 z-40" @click="showLibrary = false" />
+              <div class="card absolute right-0 z-50 mt-2 max-h-[70dvh] w-[min(92vw,380px)] overflow-y-auto p-2">
+                <div class="card-title px-3 py-2">Thư viện</div>
+                <RecentList compact @opened="showLibrary = false" />
+              </div>
+            </template>
+          </div>
+          <button class="icon-btn h-9! w-9!" title="Phím tắt (?)" @click="state.showHelp = true"><Keyboard :size="18" /></button>
+          <button class="icon-btn h-9! w-9!" :title="`Giao diện: ${themeLabel}`" @click="cycleTheme"><component :is="themeIcon" :size="18" /></button>
+        </div>
+      </div>
+    </header>
+
+    <input
+      ref="fileInput" type="file" class="hidden"
+      accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm,.mp4"
+      @change="onPicked"
+    />
+
+    <!-- Nội dung -->
+    <main class="flex-1">
+      <WelcomeScreen v-if="!state.file" @pick="pick" />
+
+      <div v-else class="mx-auto grid max-w-[1600px] gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="flex min-w-0 flex-col gap-4">
+          <WaveformPanel ref="wave" />
+          <TransportBar />
+          <div class="grid gap-4 xl:grid-cols-2">
+            <SpeedPanel />
+            <PracticePanel />
+          </div>
+        </div>
+        <div class="lg:sticky lg:top-[72px] lg:h-[calc(100dvh-88px)]">
+          <LoopList />
+        </div>
+      </div>
+    </main>
+
+    <!-- Đang tải -->
+    <div v-if="state.status === 'loading'" class="fixed inset-0 z-40 flex items-center justify-center bg-bg/70 backdrop-blur-sm">
+      <div class="card flex items-center gap-3 px-5 py-4 text-sm text-fg">
+        <span class="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+        Đang giải mã âm thanh…
+      </div>
+    </div>
+
+    <!-- Kéo thả -->
+    <div v-if="dragging" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-accent/15 p-6 backdrop-blur-sm">
+      <div class="flex h-full w-full items-center justify-center rounded-3xl border-4 border-dashed border-accent text-xl font-semibold text-accent">
+        Thả file âm thanh vào đây
+      </div>
+    </div>
+
+    <HelpDialog />
+    <ToastStack />
+  </div>
+</template>
