@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { Upload, Library, Keyboard, Sun, Moon, SunMoon, Repeat, Languages, Heart } from '@lucide/vue'
 import { state, openFile, setPref } from './store'
 import { useShortcuts } from './composables/useShortcuts'
+import { usePwa } from './composables/usePwa'
 import { t, locale, setLocale, LOCALES, LOCALE_NAMES } from './i18n'
 import WaveformPanel from './components/WaveformPanel.vue'
 import TransportBar from './components/TransportBar.vue'
@@ -18,6 +19,8 @@ const fileInput = ref<HTMLInputElement>()
 const wave = ref<InstanceType<typeof WaveformPanel>>()
 const showLibrary = ref(false)
 const dragging = ref(false)
+
+usePwa()
 
 useShortcuts({
   zoomBy: (f) => wave.value?.zoomBy(f),

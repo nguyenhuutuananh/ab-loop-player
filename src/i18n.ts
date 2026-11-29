@@ -173,6 +173,10 @@ const en = {
   'toast.imported': 'Imported {n} loop|Imported {n} loops',
   'toast.nothingNew': 'No new loops to import',
   'toast.badJson': 'Invalid JSON file',
+  'pwa.offlineReady': 'Ready to work offline',
+  'pwa.needRefresh': 'A new version is available',
+  'pwa.reload': 'Update',
+  'pwa.dismiss': 'Dismiss',
   'loop.defaultName': 'Loop {n}',
   'loop.copy': '{name} (copy)',
 }
@@ -337,6 +341,10 @@ const vi: Record<MessageKey, string> = {
   'toast.imported': 'Đã nhập {n} đoạn lặp',
   'toast.nothingNew': 'Không có đoạn mới nào để nhập',
   'toast.badJson': 'File JSON không hợp lệ',
+  'pwa.offlineReady': 'Ứng dụng đã sẵn sàng chạy offline',
+  'pwa.needRefresh': 'Đã có phiên bản mới',
+  'pwa.reload': 'Cập nhật',
+  'pwa.dismiss': 'Đóng',
   'loop.defaultName': 'Đoạn {n}',
   'loop.copy': '{name} (bản sao)',
 }

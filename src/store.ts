@@ -27,6 +27,8 @@ export interface Toast {
   id: number
   text: string
   kind: 'info' | 'error' | 'success'
+  /** Nút bấm kèm theo toast; toast có action sẽ không tự đóng */
+  action?: { label: string; run: () => void }
 }
 
 export const peaks = shallowRef<Peaks | null>(null)
@@ -64,13 +66,16 @@ export const sortedLoops = computed(() => [...state.loops].sort((a, b) => a.star
 
 // ---------------- Toasts ----------------
 let toastId = 0
-export function toast(text: string, kind: Toast['kind'] = 'info') {
+export function dismissToast(id: number) {
+  const i = state.toasts.findIndex((t) => t.id === id)
+  if (i >= 0) state.toasts.splice(i, 1)
+}
+
+export function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
   const id = ++toastId
-  state.toasts.push({ id, text, kind })
-  setTimeout(() => {
-    const i = state.toasts.findIndex((t) => t.id === id)
-    if (i >= 0) state.toasts.splice(i, 1)
-  }, kind === 'error' ? 6000 : 3000)
+  state.toasts.push({ id, text, kind, action })
+  if (!action) setTimeout(() => dismissToast(id), kind === 'error' ? 6000 : 3000)
+  return id
 }
 
 // ---------------- Vòng lặp khung hình ----------------
@@ -133,6 +138,8 @@ export async function openFile(file: Blob, name: string, opts: { fromLibrary?: b
       try {
         await putAudio(fp, file)
         hasAudio = true
+        // Xin trình duyệt không tự xoá thư viện audio khi thiếu dung lượng
+        navigator.storage?.persist?.().catch(() => {})
       } catch {
         toast(t('toast.noSpace'), 'error')
       }
