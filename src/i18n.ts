@@ -18,6 +18,9 @@ const en = {
   'theme.system': 'System',
   'app.decoding': 'Decoding audio…',
   'app.drop': 'Drop your audio file here',
+  'footer.madeWith': 'Made with',
+  'footer.by': 'by {author}',
+  'footer.source': 'Source code on GitHub',
 
   // Welcome
   'welcome.title1': 'Practise section by section,',
@@ -189,6 +192,9 @@ const vi: Record<MessageKey, string> = {
   'theme.system': 'Theo hệ thống',
   'app.decoding': 'Đang giải mã âm thanh…',
   'app.drop': 'Thả file âm thanh vào đây',
+  'footer.madeWith': 'Được làm với',
+  'footer.by': 'bởi {author}',
+  'footer.source': 'Mã nguồn trên GitHub',
 
   'welcome.title1': 'Luyện từng đoạn,',
   'welcome.title2': 'đến khi thuộc.',
