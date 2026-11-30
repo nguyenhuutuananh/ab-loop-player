@@ -111,8 +111,8 @@ const en = {
 
   // Loop list
   'loops.title': 'Loops',
-  'loops.import': 'Import loops from a JSON file',
-  'loops.export': 'Export loops to a JSON file',
+  'loops.import': 'Import loops & markers from a JSON file',
+  'loops.export': 'Export loops & markers to a JSON file',
   'loops.empty': 'No loops yet',
   'loops.step1a': 'Drag',
   'loops.step1b': 'on the waveform, or press',
@@ -132,6 +132,20 @@ const en = {
   'loops.color': 'Colour {c}',
   'loops.note': 'Notes (lyrics, chords, practice tips…)',
 
+  // Markers
+  'markers.title': 'Markers',
+  'markers.tab': 'Markers',
+  'markers.hint': 'jump between markers',
+  'markers.add': 'Add marker at current position (M)',
+  'markers.empty': 'Press M while listening to mark a moment — e.g. the start of question 22 or its answer.',
+  'markers.jump': 'Jump here',
+  'markers.rename': 'Rename (double-click)',
+  'markers.setHere': 'Move to current position',
+  'markers.toNext': 'Make A–B from here to the next marker',
+  'markers.delete': 'Delete marker',
+  'markers.prev': 'Previous marker (,)',
+  'markers.next': 'Next marker (.)',
+
   // Help
   'help.title': 'Keyboard shortcuts',
   'help.close': 'Close (Esc)',
@@ -150,6 +164,9 @@ const en = {
   'help.adjacent': 'Previous / next loop',
   'help.delete': 'Delete selected loop',
   'help.clear': 'Clear A–B',
+  'help.g.markers': 'Markers',
+  'help.addMarker': 'Add marker at current position',
+  'help.jumpMarker': 'Previous / next marker',
   'help.g.wave': 'Waveform',
   'help.zoom': 'Zoom in / out',
   'help.fit': 'Fit to view',
@@ -173,12 +190,16 @@ const en = {
   'toast.imported': 'Imported {n} loop|Imported {n} loops',
   'toast.nothingNew': 'No new loops to import',
   'toast.badJson': 'Invalid JSON file',
+  'toast.restoredMarkers': 'Restored {n} marker|Restored {n} markers',
+  'toast.markerAdded': 'Added “{name}” at {time}',
+  'toast.markerExists': '“{name}” is already at this position',
   'pwa.offlineReady': 'Ready to work offline',
   'pwa.needRefresh': 'A new version is available',
   'pwa.reload': 'Update',
   'pwa.dismiss': 'Dismiss',
   'loop.defaultName': 'Loop {n}',
   'loop.copy': '{name} (copy)',
+  'marker.defaultName': 'Marker {n}',
 }
 
 export type MessageKey = keyof typeof en
@@ -281,8 +302,8 @@ const vi: Record<MessageKey, string> = {
   'practice.hint': 'Đặt tốc độ khởi đầu ở ô bên cạnh rồi bật lặp.',
 
   'loops.title': 'Đoạn lặp',
-  'loops.import': 'Nhập đoạn lặp từ file JSON',
-  'loops.export': 'Xuất danh sách đoạn ra file JSON',
+  'loops.import': 'Nhập đoạn lặp & mốc từ file JSON',
+  'loops.export': 'Xuất đoạn lặp & mốc ra file JSON',
   'loops.empty': 'Chưa có đoạn lặp nào',
   'loops.step1a': 'Kéo chuột',
   'loops.step1b': 'trên sóng âm, hoặc nhấn',
@@ -302,6 +323,19 @@ const vi: Record<MessageKey, string> = {
   'loops.color': 'Màu {c}',
   'loops.note': 'Ghi chú (lời bài, hợp âm, mẹo luyện…)',
 
+  'markers.title': 'Mốc thời gian',
+  'markers.tab': 'Mốc',
+  'markers.hint': 'nhảy giữa các mốc',
+  'markers.add': 'Thêm mốc tại vị trí hiện tại (M)',
+  'markers.empty': 'Nhấn M khi đang nghe để đánh dấu một thời điểm — vd. đầu câu hỏi số 22 hoặc đầu câu trả lời.',
+  'markers.jump': 'Nhảy tới mốc này',
+  'markers.rename': 'Đổi tên (nhấp đúp)',
+  'markers.setHere': 'Dời mốc về vị trí hiện tại',
+  'markers.toNext': 'Tạo A–B từ mốc này đến mốc kế tiếp',
+  'markers.delete': 'Xoá mốc',
+  'markers.prev': 'Mốc trước (,)',
+  'markers.next': 'Mốc sau (.)',
+
   'help.title': 'Phím tắt',
   'help.close': 'Đóng (Esc)',
   'help.g.play': 'Phát',
@@ -319,6 +353,9 @@ const vi: Record<MessageKey, string> = {
   'help.adjacent': 'Đoạn trước / sau',
   'help.delete': 'Xoá đoạn đang chọn',
   'help.clear': 'Bỏ chọn A–B',
+  'help.g.markers': 'Mốc thời gian',
+  'help.addMarker': 'Thêm mốc tại vị trí hiện tại',
+  'help.jumpMarker': 'Nhảy tới mốc trước / sau',
   'help.g.wave': 'Sóng âm',
   'help.zoom': 'Phóng to / thu nhỏ',
   'help.fit': 'Vừa khung',
@@ -341,12 +378,16 @@ const vi: Record<MessageKey, string> = {
   'toast.imported': 'Đã nhập {n} đoạn lặp',
   'toast.nothingNew': 'Không có đoạn mới nào để nhập',
   'toast.badJson': 'File JSON không hợp lệ',
+  'toast.restoredMarkers': 'Đã khôi phục {n} mốc thời gian',
+  'toast.markerAdded': 'Đã thêm “{name}” tại {time}',
+  'toast.markerExists': '“{name}” đã ở vị trí này',
   'pwa.offlineReady': 'Ứng dụng đã sẵn sàng chạy offline',
   'pwa.needRefresh': 'Đã có phiên bản mới',
   'pwa.reload': 'Cập nhật',
   'pwa.dismiss': 'Đóng',
   'loop.defaultName': 'Đoạn {n}',
   'loop.copy': '{name} (bản sao)',
+  'marker.defaultName': 'Mốc {n}',
 }
 
 const messages: Record<Locale, Record<MessageKey, string>> = { en, vi }

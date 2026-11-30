@@ -22,6 +22,10 @@ const groups = computed(() => [
     [['Del'], t('help.delete')],
     [['Esc'], t('help.clear')],
   ] },
+  { title: t('help.g.markers'), items: [
+    [['M'], t('help.addMarker')],
+    [[',', '.'], t('help.jumpMarker')],
+  ] },
   { title: t('help.g.wave'), items: [
     [['+', '−'], t('help.zoom')],
     [['0'], t('help.fit')],
@@ -40,7 +44,7 @@ const groups = computed(() => [
           <h2 class="text-lg font-semibold text-fg">{{ t('help.title') }}</h2>
           <button class="icon-btn ml-auto" :title="t('help.close')" @click="state.showHelp = false"><X :size="18" /></button>
         </div>
-        <div class="mt-4 grid gap-6 md:grid-cols-3">
+        <div class="mt-4 grid gap-6 md:grid-cols-2">
           <div v-for="g in groups" :key="g.title">
             <h3 class="card-title mb-2">{{ g.title }}</h3>
             <ul class="space-y-2">

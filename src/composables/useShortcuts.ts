@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import {
   state, togglePlay, seekBy, seekToStart, setA, setB, saveSelectionAsLoop, clearSelection,
-  sortedLoops, selectLoop, selectAdjacent, setRate, deleteLoop,
+  sortedLoops, selectLoop, selectAdjacent, setRate, deleteLoop, addMarker, jumpAdjacentMarker,
 } from '../store'
 
 export function useShortcuts(zoom: { zoomBy: (f: number) => void; zoomFit: () => void; zoomToSelection: () => void }) {
@@ -33,6 +33,9 @@ export function useShortcuts(zoom: { zoomBy: (f: number) => void; zoomFit: () =>
       case 'ArrowUp': selectAdjacent(-1); break
       case 'ArrowDown': selectAdjacent(1); break
       case 'Home': seekToStart(); break
+      case 'm': addMarker(); break
+      case ',': jumpAdjacentMarker(-1); break
+      case '.': jumpAdjacentMarker(1); break
       case '[': setRate(state.settings.rate - 0.05); break
       case ']': setRate(state.settings.rate + 0.05); break
       case '=': case '+': zoom.zoomBy(1.5); break

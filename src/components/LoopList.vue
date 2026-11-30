@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { Play, Pause, Pencil, Copy, Trash, Download, FileUp, ListMusic, Repeat } from '@lucide/vue'
+import { Play, Pause, Pencil, Copy, Trash, Repeat } from '@lucide/vue'
 import {
-  state, sortedLoops, selectLoop, updateLoop, deleteLoop, duplicateLoop, exportLoops, importLoops,
-  togglePlay, LOOP_COLORS,
+  state, sortedLoops, selectLoop, updateLoop, deleteLoop, duplicateLoop, togglePlay, LOOP_COLORS,
 } from '../store'
 import { formatTime, formatDuration } from '../lib/time'
 import { t } from '../i18n'
+import { scrollIntoList } from '../lib/dom'
 
 const renamingId = ref<string | null>(null)
 const draftName = ref('')
-const fileInput = ref<HTMLInputElement>()
 
 // Đoạn vừa tạo: tự mở ô đổi tên
 watch(
@@ -41,37 +40,18 @@ function playLoop(id: string) {
   else selectLoop(id, { play: true })
 }
 
-async function onImport(e: Event) {
-  const f = (e.target as HTMLInputElement).files?.[0]
-  if (f) await importLoops(f)
-  ;(e.target as HTMLInputElement).value = ''
-}
-
 // Cuộn mục đang chọn vào khung nhìn
 watch(
   () => state.activeId,
   async (id) => {
     await nextTick()
-    document.querySelector(`[data-loop-item="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    scrollIntoList(document.querySelector(`[data-loop-item="${id}"]`))
   },
 )
 </script>
 
 <template>
-  <aside class="card flex min-h-0 flex-col lg:h-full">
-    <header class="flex items-center gap-2 border-b border-line px-4 py-3">
-      <ListMusic :size="16" class="text-accent" />
-      <h2 class="font-semibold text-fg">{{ t('loops.title') }}</h2>
-      <span class="rounded-md bg-panel-2 px-1.5 text-xs font-medium text-muted tabular">{{ state.loops.length }}</span>
-      <div class="ml-auto flex items-center gap-1">
-        <button class="icon-btn" :title="t('loops.import')" @click="fileInput?.click()"><FileUp :size="16" /></button>
-        <button class="btn h-8! px-2.5! text-xs" :disabled="!state.loops.length" :title="t('loops.export')" @click="exportLoops">
-          <Download :size="14" /> JSON
-        </button>
-        <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" @change="onImport" />
-      </div>
-    </header>
-
+  <div class="flex min-h-0 flex-1 flex-col">
     <div v-if="!state.loops.length" class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center text-sm text-muted">
       <Repeat :size="28" class="opacity-40" />
       <p class="text-fg">{{ t('loops.empty') }}</p>
@@ -82,7 +62,7 @@ watch(
       </ol>
     </div>
 
-    <ul v-else class="thin-scroll flex-1 space-y-1.5 overflow-y-auto p-2">
+    <ul v-else data-scroll-list class="thin-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
       <li
         v-for="(l, i) in sortedLoops"
         :key="l.id"
@@ -153,5 +133,5 @@ watch(
         </div>
       </li>
     </ul>
-  </aside>
+  </div>
 </template>

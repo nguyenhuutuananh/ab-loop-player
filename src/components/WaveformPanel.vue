@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ZoomIn, ZoomOut, Maximize2, LocateFixed } from '@lucide/vue'
 import {
   state, peaks, seek, setSelection, selectLoop, setZoom, MIN_ZOOM, MAX_ZOOM, clamp,
+  updateMarker, MARKER_COLOR,
 } from '../store'
 import { formatTime } from '../lib/time'
 import type { Loop } from '../types'
@@ -164,6 +165,7 @@ function loop() {
     state.time.toFixed(3), scrollLeft.value, viewW.value, pps.value, peaks.value ? peaks.value.data.length : 0,
     themeKey.value, state.duration,
     state.loops.map((l) => `${l.start},${l.end},${l.color}`).join(';'),
+    state.markers.map((m) => m.time).join(';'),
   ].join('|')
   if (sig === lastSig) return
   lastSig = sig
@@ -262,6 +264,8 @@ function drawOverview() {
     g.fillRect(l.start * p, 0, Math.max(2, (l.end - l.start) * p), OVERVIEW_H)
   }
   drawWave(g, w, 4, OVERVIEW_H - 8, p, 0, state.time)
+  g.fillStyle = MARKER_COLOR
+  for (const m of state.markers) g.fillRect(Math.round(m.time * p), 0, 1.5, OVERVIEW_H)
 }
 
 // ---------- Overview: bấm/kéo để di chuyển khung nhìn ----------
@@ -298,6 +302,7 @@ type Drag =
   | { kind: 'create'; t0: number }
   | { kind: 'resize'; edge: 'start' | 'end' }
   | { kind: 'move'; offset: number; len: number }
+  | { kind: 'marker'; id: string; x0: number; moved: boolean }
 
 let drag: Drag | null = null
 
@@ -318,11 +323,14 @@ function activate(id: string) {
 function onPointerDown(e: PointerEvent) {
   if (e.button !== 0 || !state.duration) return
   const target = e.target as HTMLElement
+  const marker = target.closest<HTMLElement>('[data-marker]')
   const handle = target.closest<HTMLElement>('[data-handle]')
   const region = target.closest<HTMLElement>('[data-region]')
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   const t = timeAt(e.clientX)
-  if (handle) {
+  if (marker) {
+    drag = { kind: 'marker', id: marker.dataset.marker!, x0: e.clientX, moved: false }
+  } else if (handle) {
     activate(handle.dataset.region!)
     drag = { kind: 'resize', edge: handle.dataset.handle as 'start' | 'end' }
   } else {
@@ -336,6 +344,12 @@ function onPointerMove(e: PointerEvent) {
   hoverX.value = e.clientX - rect.left
   if (!drag) return
   const t = timeAt(e.clientX)
+  if (drag.kind === 'marker') {
+    if (!drag.moved && Math.abs(e.clientX - drag.x0) < 4) return
+    drag.moved = true
+    updateMarker(drag.id, { time: t })
+    return
+  }
   if (drag.kind === 'pending') {
     if (Math.abs(e.clientX - drag.x0) < 4) return
     if (drag.target === 'empty') {
@@ -360,7 +374,13 @@ function onPointerMove(e: PointerEvent) {
 }
 
 function onPointerUp(e: PointerEvent) {
-  if (drag?.kind === 'pending') {
+  if (drag?.kind === 'marker') {
+    const { id, moved } = drag
+    if (!moved) {
+      const m = state.markers.find((x) => x.id === id)
+      if (m) seek(m.time)
+    }
+  } else if (drag?.kind === 'pending') {
     const t = timeAt(e.clientX)
     if (drag.target !== 'empty' && drag.target !== 'draft' && drag.target !== state.activeId) {
       selectLoop(drag.target)
@@ -520,6 +540,23 @@ const zoomLabel = computed(() => (zoomFactor.value < 1.01 ? t('wave.fitLabel') :
                 <div class="absolute bottom-1 -left-1.5 flex h-5 w-4 items-center justify-center rounded text-[10px] font-bold text-white shadow" :style="{ background: r.color }">B</div>
               </div>
             </template>
+          </div>
+
+          <!-- Mốc thời gian -->
+          <div
+            v-for="m in state.markers"
+            :key="m.id"
+            class="pointer-events-none absolute top-0 bottom-0 z-[5] w-px"
+            :style="{ left: m.time * pps + 'px', background: MARKER_COLOR }"
+          >
+            <div
+              :data-marker="m.id"
+              class="pointer-events-auto absolute left-0 top-0 max-w-40 cursor-pointer truncate rounded-r rounded-bl-none px-1.5 text-[10px] font-semibold leading-[18px] text-white shadow-sm active:cursor-grabbing"
+              :style="{ background: MARKER_COLOR }"
+              :title="`${m.name} · ${formatTime(m.time, 2)}`"
+            >
+              {{ m.name }}
+            </div>
           </div>
 
           <!-- Playhead -->

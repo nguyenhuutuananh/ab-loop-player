@@ -9,7 +9,7 @@ import WaveformPanel from './components/WaveformPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import SpeedPanel from './components/SpeedPanel.vue'
 import PracticePanel from './components/PracticePanel.vue'
-import LoopList from './components/LoopList.vue'
+import SidePanel from './components/SidePanel.vue'
 import WelcomeScreen from './components/WelcomeScreen.vue'
 import RecentList from './components/RecentList.vue'
 import HelpDialog from './components/HelpDialog.vue'
@@ -139,17 +139,23 @@ const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).to
     <main class="flex-1">
       <WelcomeScreen v-if="!state.file" @pick="pick" />
 
-      <div v-else class="mx-auto grid max-w-[1600px] gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div class="flex min-w-0 flex-col gap-4">
-          <WaveformPanel ref="wave" />
-          <TransportBar />
-          <div class="grid gap-4 xl:grid-cols-2">
-            <SpeedPanel />
-            <PracticePanel />
-          </div>
-        </div>
-        <div class="lg:sticky lg:top-[72px] lg:h-[calc(100dvh-88px)]">
-          <LoopList />
+      <!--
+        < lg (1 cột): Sóng âm → Điều khiển → Danh sách → Tốc độ/Luyện tập
+                      để danh sách không bị đẩy xuống cuối trang.
+        ≥ lg (2 cột): danh sách là cột phải, dính khi cuộn.
+      -->
+      <div
+        v-else
+        class="mx-auto grid max-w-[1600px] gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr]"
+      >
+        <WaveformPanel ref="wave" class="min-w-0 lg:col-start-1 lg:row-start-1" />
+        <TransportBar class="min-w-0 lg:col-start-1 lg:row-start-2" />
+        <SidePanel
+          class="max-h-[60dvh] min-h-64 lg:sticky lg:top-[72px] lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:h-[calc(100dvh-88px)] lg:max-h-none lg:self-start"
+        />
+        <div class="grid min-w-0 gap-4 self-start lg:col-start-1 lg:row-start-3 xl:grid-cols-2">
+          <SpeedPanel />
+          <PracticePanel />
         </div>
       </div>
     </main>

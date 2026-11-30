@@ -3,9 +3,11 @@ import { AudioEngine } from './audio/engine'
 import { computePeaks, type Peaks } from './lib/peaks'
 import { fingerprint } from './lib/fingerprint'
 import { allTracks, deleteTrack, getAudio, getTrack, putAudio, putTrack } from './lib/db'
-import type { Loop, LoopsExport, TrackRecord, TrackSettings } from './types'
+import type { Loop, LoopsExport, Marker, TrackRecord, TrackSettings } from './types'
 import { t } from './i18n'
+import { formatTime } from './lib/time'
 
+export const MARKER_COLOR = '#0ea5e9'
 export const LOOP_COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#84cc16']
 export const MIN_RATE = 0.1
 export const MAX_RATE = 2
@@ -50,6 +52,10 @@ export const state = reactive({
   loopOn: true,
   loopCount: 0,
 
+  markers: [] as Marker[],
+  /** Tab đang mở ở khung danh sách bên phải */
+  sideTab: 'loops' as 'loops' | 'markers',
+
   /** pixel mỗi giây (0 = vừa khung) */
   zoom: 0,
   follow: true,
@@ -63,6 +69,16 @@ export const state = reactive({
 
 export const activeLoop = computed(() => state.loops.find((l) => l.id === state.activeId) ?? null)
 export const sortedLoops = computed(() => [...state.loops].sort((a, b) => a.start - b.start || a.end - b.end))
+export const sortedMarkers = computed(() => [...state.markers].sort((a, b) => a.time - b.time))
+/** Mốc gần nhất ở trước (hoặc đúng) vị trí phát */
+export const currentMarker = computed(() => {
+  let cur: Marker | null = null
+  for (const m of sortedMarkers.value) {
+    if (m.time <= state.time + 0.005) cur = m
+    else break
+  }
+  return cur
+})
 
 // ---------------- Toasts ----------------
 let toastId = 0
@@ -102,6 +118,10 @@ watch(
   () => engine.setLoop(state.loopOn && state.selection ? state.selection : null, state.settings.gapMs),
   { flush: 'sync' },
 )
+// Chọn một đoạn lặp (bấm, phím số, ↑↓, lưu mới…) -> mở tab Đoạn lặp
+watch(() => state.activeId, (id) => {
+  if (id) state.sideTab = 'loops'
+})
 watch(() => state.settings.rate, (r) => engine.setRate(r), { flush: 'sync' })
 watch(() => state.settings.semitones, (s) => engine.setSemitones(s), { flush: 'sync' })
 watch(() => state.settings.volume, (v) => engine.setVolume(v), { flush: 'sync' })
@@ -123,6 +143,8 @@ export async function openFile(file: Blob, name: string, opts: { fromLibrary?: b
     state.settings = { ...defaultSettings(), ...(rec?.settings ?? {}) }
     state.settings.trainer = { ...defaultSettings().trainer, ...(rec?.settings?.trainer ?? {}) }
     state.loops = rec?.loops ?? []
+    state.markers = rec?.markers ?? []
+    state.sideTab = !state.loops.length && state.markers.length ? 'markers' : 'loops'
     state.activeId = null
     state.selection = null
     state.loopCount = 0
@@ -148,6 +170,7 @@ export async function openFile(file: Blob, name: string, opts: { fromLibrary?: b
     state.status = 'ready'
     await saveNow()
     if (rec?.loops.length) toast(t('toast.restored', { n: rec.loops.length }), 'success')
+    else if (rec?.markers?.length) toast(t('toast.restoredMarkers', { n: rec.markers.length }), 'success')
   } catch (e) {
     console.error(e)
     state.status = state.file ? 'ready' : 'error'
@@ -192,6 +215,7 @@ function buildRecord(): TrackRecord | null {
     type: state.file.type,
     duration: state.duration,
     loops: state.loops,
+    markers: state.markers,
     settings: state.settings,
     lastPosition: engine.time,
     updatedAt: Date.now(),
@@ -216,7 +240,7 @@ function saveSoon() {
   saveTimer = window.setTimeout(saveNow, 500)
 }
 
-watch(() => [state.loops, state.settings], saveSoon, { deep: true })
+watch(() => [state.loops, state.markers, state.settings], saveSoon, { deep: true })
 watch(() => state.playing, (p) => !p && saveSoon())
 window.addEventListener('pagehide', () => void saveNow())
 
@@ -369,6 +393,76 @@ export function duplicateLoop(id: string) {
   state.loops.push(copy)
 }
 
+// ---------------- Mốc thời gian ----------------
+function nextMarkerName() {
+  let n = state.markers.length + 1
+  while (state.markers.some((m) => m.name === t('marker.defaultName', { n }))) n++
+  return t('marker.defaultName', { n })
+}
+
+/** Thêm mốc tại vị trí phát hiện tại (hoặc thời điểm cho trước). */
+export function addMarker(time = engine.time): Marker | null {
+  if (state.status !== 'ready') return null
+  state.sideTab = 'markers'
+  const tm = round3(clamp(time, 0, state.duration))
+  const dup = state.markers.find((m) => Math.abs(m.time - tm) < 0.05)
+  if (dup) {
+    toast(t('toast.markerExists', { name: dup.name }))
+    return dup
+  }
+  const m: Marker = { id: crypto.randomUUID(), name: nextMarkerName(), time: tm, createdAt: Date.now() }
+  state.markers.push(m)
+  toast(t('toast.markerAdded', { name: m.name, time: formatTime(tm, 1) }), 'success')
+  return m
+}
+
+export function updateMarker(id: string, patch: Partial<Pick<Marker, 'name' | 'time'>>) {
+  const m = state.markers.find((x) => x.id === id)
+  if (!m) return
+  if (patch.name !== undefined) m.name = patch.name
+  if (patch.time !== undefined) m.time = round3(clamp(patch.time, 0, state.duration))
+}
+
+export function deleteMarker(id: string) {
+  const i = state.markers.findIndex((m) => m.id === id)
+  if (i < 0) return
+  const [removed] = state.markers.splice(i, 1)
+  toast(t('toast.deleted', { name: removed.name }))
+}
+
+export function jumpToMarker(id: string, opts: { play?: boolean } = {}) {
+  const m = state.markers.find((x) => x.id === id)
+  if (!m) return
+  seek(m.time)
+  if (opts.play && !engine.playing) togglePlay()
+}
+
+/** Nhảy tới mốc trước / sau vị trí hiện tại. */
+export function jumpAdjacentMarker(dir: 1 | -1) {
+  const list = sortedMarkers.value
+  if (!list.length) return
+  state.sideTab = 'markers'
+  const now = engine.time
+  // Lùi: bỏ qua mốc vừa đi qua < 0.6s để bấm liên tiếp vẫn lùi được (giống nút "bài trước")
+  const m = dir > 0
+    ? list.find((x) => x.time > now + 0.01)
+    : [...list].reverse().find((x) => x.time < now - (engine.playing ? 0.6 : 0.01))
+  if (m) seek(m.time)
+}
+
+/** Tạo A–B từ mốc này đến mốc kế tiếp (hoặc cuối bài). */
+export function selectionFromMarker(id: string) {
+  const list = sortedMarkers.value
+  const i = list.findIndex((m) => m.id === id)
+  if (i < 0) return
+  const start = list[i].time
+  const end = list[i + 1]?.time ?? state.duration
+  if (end - start < 0.05) return
+  setSelection({ start, end }, false)
+  state.loopCount = 0
+  seek(start)
+}
+
 // ---------------- Xuất / nhập JSON ----------------
 export function exportLoops() {
   if (!state.file) return
@@ -383,6 +477,7 @@ export function exportLoops() {
       fingerprint: state.file.fingerprint,
     },
     loops: sortedLoops.value.map(({ name, start, end, color, note }) => ({ name, start, end, color, note })),
+    markers: sortedMarkers.value.map(({ name, time }) => ({ name, time })),
   }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
@@ -390,14 +485,15 @@ export function exportLoops() {
   a.download = `${state.file.name.replace(/\.[^.]+$/, '')}.loops.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  toast(t('toast.exported', { n: data.loops.length, file: a.download }), 'success')
+  toast(t('toast.exported', { n: data.loops.length + (data.markers?.length ?? 0), file: a.download }), 'success')
 }
 
 export async function importLoops(file: File) {
   if (!state.file) return
   try {
     const json = JSON.parse(await file.text())
-    const list: unknown[] = Array.isArray(json) ? json : json?.loops
+    const list: unknown[] = Array.isArray(json) ? json : (json?.loops ?? [])
+    const markerList: unknown[] = Array.isArray(json?.markers) ? json.markers : []
     if (!Array.isArray(list)) throw new Error('bad format')
     let added = 0
     for (const raw of list) {
@@ -414,6 +510,19 @@ export async function importLoops(file: File) {
         end: round3(Math.min(end, state.duration)),
         color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : nextColor(),
         note: typeof r.note === 'string' ? r.note : undefined,
+        createdAt: Date.now(),
+      })
+      added++
+    }
+    for (const raw of markerList) {
+      const r = raw as Partial<Marker>
+      const time = Number(r.time)
+      if (!isFinite(time) || time < 0 || time >= state.duration) continue
+      if (state.markers.some((m) => Math.abs(m.time - time) < 0.05)) continue
+      state.markers.push({
+        id: crypto.randomUUID(),
+        name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : nextMarkerName(),
+        time: round3(time),
         createdAt: Date.now(),
       })
       added++
