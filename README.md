@@ -95,6 +95,9 @@ npm run dev        # start the dev server at http://localhost:5173
 | `npm run dev` | Start the Vite dev server with hot reload |
 | `npm run build` | Type-check with `vue-tsc` and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
+| `npm run typecheck` | Type-check only |
+| `npm run release` | Bump the version, build, tag and push a release (see [docs/release-guide.md](docs/release-guide.md)) |
+| `npm run release:notes` | Preview release notes since the last tag |
 
 ### Deployment
 
@@ -104,6 +107,10 @@ npm run dev        # start the dev server at http://localhost:5173
 - **GitLab Pages**, **Cloudflare Pages**, **Netlify** or **Vercel:** set the build command to `npm run build` and the output directory to `dist`
 
 There is no server-side code and no environment configuration.
+
+### Releases
+
+The version lives in `package.json` and is shown in the app footer. `npm run release` bumps it, tags `vX.Y.Z` and pushes. A workflow then publishes a GitHub Release whose notes are generated from [Conventional Commits](https://www.conventionalcommits.org/). Users who already had the app see a one-time “Updated to vX.Y.Z” notice with a link to those notes.
 
 ---
 

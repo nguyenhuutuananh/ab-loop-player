@@ -21,6 +21,7 @@ const en = {
   'footer.madeWith': 'Made with',
   'footer.by': 'by {author}',
   'footer.source': 'Source code on GitHub',
+  'footer.releaseNotes': 'Release notes for v{version}',
 
   // Welcome
   'welcome.title1': 'Practise section by section,',
@@ -202,6 +203,8 @@ const en = {
   'pwa.needRefresh': 'A new version is available',
   'pwa.reload': 'Update',
   'pwa.dismiss': 'Dismiss',
+  'pwa.updated': 'Updated to v{version}',
+  'pwa.whatsNew': "What's new",
   'loop.defaultName': 'Loop {n}',
   'loop.copy': '{name} (copy)',
   'marker.defaultName': 'Marker {n}',
@@ -225,6 +228,7 @@ const vi: Record<MessageKey, string> = {
   'footer.madeWith': 'Được làm với',
   'footer.by': 'bởi {author}',
   'footer.source': 'Mã nguồn trên GitHub',
+  'footer.releaseNotes': 'Ghi chú phát hành v{version}',
 
   'welcome.title1': 'Luyện từng đoạn,',
   'welcome.title2': 'đến khi thuộc.',
@@ -395,6 +399,8 @@ const vi: Record<MessageKey, string> = {
   'pwa.needRefresh': 'Đã có phiên bản mới',
   'pwa.reload': 'Cập nhật',
   'pwa.dismiss': 'Đóng',
+  'pwa.updated': 'Đã cập nhật lên v{version}',
+  'pwa.whatsNew': 'Có gì mới',
   'loop.defaultName': 'Đoạn {n}',
   'loop.copy': '{name} (bản sao)',
   'marker.defaultName': 'Mốc {n}',

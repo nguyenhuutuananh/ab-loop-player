@@ -5,6 +5,7 @@ import { state, openFile, setPref } from './store'
 import { useShortcuts } from './composables/useShortcuts'
 import { usePwa } from './composables/usePwa'
 import { t, locale, setLocale, LOCALES, LOCALE_NAMES } from './i18n'
+import { APP_VERSION, REPO_URL, releaseUrl } from './lib/version'
 import WaveformPanel from './components/WaveformPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import SpeedPanel from './components/SpeedPanel.vue'
@@ -168,8 +169,16 @@ const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).to
           <Heart :size="13" class="fill-red-500 text-red-500" aria-label="love" />
           {{ t('footer.by', { author: 'Tuan Anh Nguyen' }) }}
         </span>
+        <div class="flex items-center gap-3">
         <a
-          href="https://github.com/nguyenhuutuananh/ab-loop-player"
+          :href="releaseUrl()"
+          target="_blank" rel="noopener noreferrer"
+          class="font-mono transition-colors hover:text-fg"
+          :title="t('footer.releaseNotes', { version: APP_VERSION })"
+        >v{{ APP_VERSION }}</a>
+        <span aria-hidden="true">·</span>
+        <a
+          :href="REPO_URL"
           target="_blank" rel="noopener noreferrer"
           class="inline-flex items-center gap-1.5 transition-colors hover:text-fg"
         >
@@ -178,6 +187,7 @@ const sizeLabel = computed(() => (state.file ? `${(state.file.size / 1048576).to
           </svg>
           {{ t('footer.source') }}
         </a>
+        </div>
       </div>
     </footer>
 

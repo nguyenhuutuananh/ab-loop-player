@@ -1,0 +1,15 @@
+#!/bin/sh
+# Kiểm tra kiểu trước khi commit nếu có file .ts/.vue thay đổi.
+# Được kích hoạt qua `npm install` (script "prepare" đặt core.hooksPath=.githooks).
+set -e
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|vue)$' || true)
+if [ -n "$STAGED" ]; then
+  echo "🔎 [pre-commit] vue-tsc..."
+  npx vue-tsc -b
+fi
+
+STAGED_SCRIPTS=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/.*\.js$' || true)
+for f in $STAGED_SCRIPTS; do
+  node --check "$f"
+done

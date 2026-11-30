@@ -1,4 +1,8 @@
 /// <reference types="vite/client" />
+
+/** Phiên bản lấy từ package.json lúc build */
+declare const __APP_VERSION__: string
+
 declare module 'signalsmith-stretch' {
   export interface StretchSchedule {
     /** thời điểm (AudioContext, theo thời gian nghe thấy) áp dụng thay đổi. Lưu ý: README ghi `output` nhưng code đọc `outputTime` */
