@@ -40,7 +40,7 @@ async function open(fp: string) {
       <div class="min-w-0 flex-1">
         <div class="truncate text-sm font-medium text-fg">{{ r.name }}</div>
         <div class="text-xs text-muted">
-          {{ formatTime(r.duration, 0) }} · {{ t('recent.loops', { n: r.loops.length }) }} · {{ ago(r.updatedAt) }}
+          {{ formatTime(r.duration, 0) }} · {{ t('recent.loops', { n: r.loops.length }) }}<template v-if="r.markers?.length"> · {{ t('recent.markers', { n: r.markers.length }) }}</template> · {{ ago(r.updatedAt) }}
           <span v-if="!r.hasAudio && !compact"> · {{ t('recent.loopsOnly') }}</span>
         </div>
       </div>

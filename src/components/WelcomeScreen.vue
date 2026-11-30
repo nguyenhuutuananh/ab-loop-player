@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Upload, Repeat, Gauge, Bookmark, ShieldCheck } from '@lucide/vue'
+import { Upload, Repeat, Gauge, Bookmark, ShieldCheck, Flag, WifiOff } from '@lucide/vue'
 import { computed } from 'vue'
 import { state, setPref } from '../store'
 import { t } from '../i18n'
@@ -9,8 +9,10 @@ const emit = defineEmits<{ pick: [] }>()
 
 const features = computed(() => [
   { icon: Bookmark, title: t('welcome.f1.title'), text: t('welcome.f1.text') },
+  { icon: Flag, title: t('welcome.f5.title'), text: t('welcome.f5.text') },
   { icon: Gauge, title: t('welcome.f2.title'), text: t('welcome.f2.text') },
   { icon: Repeat, title: t('welcome.f3.title'), text: t('welcome.f3.text') },
+  { icon: WifiOff, title: t('welcome.f6.title'), text: t('welcome.f6.text') },
   { icon: ShieldCheck, title: t('welcome.f4.title'), text: t('welcome.f4.text') },
 ])
 </script>

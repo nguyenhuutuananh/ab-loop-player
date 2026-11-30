@@ -1,6 +1,6 @@
 # AB Loop Player
 
-A modern, backend-free web app for practising music and languages with **A–B loops**. Open an audio file, see its waveform, mark as many named loop sections as you like, and play them back slowly **without changing pitch**, as many times as you need.
+A modern, backend-free web app for practising music and languages with **A–B loops**. Open an audio file, see its waveform, mark as many named loop sections and **time markers** as you like, and play them back slowly **without changing pitch**, as many times as you need.
 
 Inspired by [ABLoopPlayer](https://agrahn.gitlab.io/ABLoopPlayer/), rebuilt with a cleaner interface, multiple loop bookmarks per file and high-quality slow playback.
 
@@ -20,7 +20,14 @@ Inspired by [ABLoopPlayer](https://agrahn.gitlab.io/ABLoopPlayer/), rebuilt with
 - Save any number of loops per file. Each loop has a **name**, a **colour** and an optional **note** (lyrics, chords, practice tips).
 - Switch between loops instantly with <kbd>1</kbd>–<kbd>9</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd>.
 - You can rename (double-click), duplicate or delete a loop.
-- **Export loops to JSON** and import them again later, on any device.
+- **Export loops and markers to JSON** and import them again later, on any device.
+
+### Time markers
+- Drop a named **marker** at any moment with <kbd>M</kbd>, for example the start of each question in a listening test.
+- Jump to the previous / next marker with <kbd>,</kbd> / <kbd>.</kbd>, or click a marker in the list or its flag on the waveform.
+- Drag a flag to move it, or snap it to the playhead. Rename with a double-click.
+- Turn the span from one marker to the next into an A–B selection with one click.
+- Loops and markers share one side panel with two tabs.
 
 ### Playback
 - Speed from **0.1× to 2×** with **pitch preserved**. Time-stretching comes from [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (WebAssembly + AudioWorklet), so it still sounds clean at 0.5× and below.
@@ -32,10 +39,15 @@ Inspired by [ABLoopPlayer](https://agrahn.gitlab.io/ABLoopPlayer/), rebuilt with
 - A **loop counter** shows how many repetitions you have done.
 - **Speed trainer** raises the speed by a set step every N loops, up to a maximum you choose.
 
-### Persistence
-- Loops, settings and the last playback position are **saved automatically** in IndexedDB. They are keyed by a fingerprint of the file, so opening the same file again restores everything.
+### Persistence and offline use
+- Loops, markers, settings and the last playback position are **saved automatically** in IndexedDB. They are keyed by a fingerprint of the file, so opening the same file again restores everything.
 - You can also store the audio itself in the browser, then reopen recent tracks from the **library** with one click.
+- **Installable PWA:** after the first visit the app works fully offline and can be installed as a desktop or mobile app. When a new version is deployed, it offers to reload.
+
+### Interface
+- English and Vietnamese.
 - Light, dark or system theme.
+- Responsive layout: two columns on wide screens, a single column on laptops, tablets and phones.
 
 ---
 
@@ -51,6 +63,8 @@ Inspired by [ABLoopPlayer](https://agrahn.gitlab.io/ABLoopPlayer/), rebuilt with
 | <kbd>1</kbd>–<kbd>9</kbd> | Jump to loop 1–9 |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Previous / next loop |
 | <kbd>Delete</kbd> | Delete the active loop |
+| <kbd>M</kbd> | Add a marker at the playhead |
+| <kbd>,</kbd> / <kbd>.</kbd> | Previous / next marker |
 | <kbd>←</kbd> / <kbd>→</kbd> | Seek ±2 s (<kbd>Shift</kbd>: ±0.1 s) |
 | <kbd>Home</kbd> | Go to point A |
 | <kbd>[</kbd> / <kbd>]</kbd> | Speed −0.05 / +0.05 |
@@ -93,7 +107,7 @@ There is no server-side code and no environment configuration.
 
 ---
 
-## Loop file format
+## Loop & marker file format
 
 Exported files are named `<track name>.loops.json`:
 
@@ -111,12 +125,16 @@ Exported files are named `<track name>.loops.json`:
   "loops": [
     { "name": "Intro riff", "start": 4.25, "end": 8.1, "color": "#f43f5e", "note": "Watch the slide on beat 3" },
     { "name": "Chorus", "start": 52.0, "end": 61.75, "color": "#f59e0b" }
+  ],
+  "markers": [
+    { "name": "Question 22", "time": 312.4 },
+    { "name": "Answer 22", "time": 331.0 }
   ]
 }
 ```
 
-- `start` and `end` are in seconds.
-- On import, the app also accepts a plain array of loops. If the file's `fingerprint` does not match the open track, it shows a warning. Loops that duplicate existing ones are skipped.
+- `start`, `end` and `time` are in seconds. `markers` is optional, so older files without it still import.
+- On import, the app also accepts a plain array of loops. If the file's `fingerprint` does not match the open track, it shows a warning. Loops that duplicate existing ones, and markers within 50 ms of an existing marker, are skipped.
 
 ---
 
